@@ -1,0 +1,10 @@
+.env
+venv/
+__pycache__/
+*.pyc
+chroma_db/
+vector_db/
+logs/*.jsonl
+logs/*.json
+
+logs/*.json

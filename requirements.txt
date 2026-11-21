@@ -1,0 +1,10 @@
+google-genai
+python-dotenv
+python-docx
+pypdf
+Pillow
+chromadb
+numpy
+streamlit
+
+streamlit

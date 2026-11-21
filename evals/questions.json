@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "topic": "Claim Prerequisites",
+    "source_doc": "Claims User Manual.docx",
+    "question": "What are the pre-requisites for an associate to initiate a claim in the system?",
+    "expected_answer": "Associates must ensure: 1) They are eligible as per company policy to avail the specific type of claim (or contact BU HR for clarification); 2) Necessary claim details and supporting proofs/attachments are in place to be uploaded; 3) Project-related claims must only be claimed against a project to which the associate is mapped/allocated.",
+    "required_keywords": ["eligible", "proof", "project"]
+  },
+  {
+    "id": 2,
+    "topic": "Claim Workflow & Rejection Loop (Diagram/Flowchart)",
+    "source_doc": "Claims User Manual.docx",
+    "question": "According to the claim process workflow diagram, what happens when a submitted claim is rejected by the approver?",
+    "expected_answer": "If an approver rejects the claim during approval iterations, the workflow loops back to allow the associate to save and submit or resubmit the claim for approval.",
+    "required_keywords": ["reject", "resubmit", "submit"]
+  },
+  {
+    "id": 3,
+    "topic": "Attendance Regularization Options",
+    "source_doc": "Regularisiation User Manual.docx",
+    "question": "What are the different attendance regularization transaction types/options available to associates in Oracle EBS?",
+    "expected_answer": "The available options are: 1) Regularization (for biometric shortfall less than 9 hours), 2) Work From Home, 3) On-site, 4) Comp-off, 5) Forgot ID Card, and 6) Missed to Swipe.",
+    "required_keywords": ["Regularization", "Work From Home", "On-site", "Forgot ID Card", "Missed to Swipe"]
+  },
+  {
+    "id": 4,
+    "topic": "Regularization Hour Limits and 15-Day Rule",
+    "source_doc": "Regularisiation User Manual.docx",
+    "question": "What are the duration requirements and deadline limit for applying attendance regularization for biometric shortfall?",
+    "expected_answer": "Biometric attendance duration must be less than 9 hours, minimum biometric attendance recorded must be greater than 7 hours (meaning shortfall is less than 2 hours), and regularization must be performed within 15 days.",
+    "required_keywords": ["9", "7", "15"]
+  },
+  {
+    "id": 5,
+    "topic": "Missed to Swipe Prerequisite",
+    "source_doc": "Regularisiation User Manual.docx",
+    "question": "Under what specific condition can an associate apply for the 'Missed to swipe' regularization option?",
+    "expected_answer": "Missed to swipe can only be applied if the associate has either a biometric IN-time or OUT-time swipe recorded (i.e. one swipe was missed, but not both).",
+    "required_keywords": ["either", "in", "out"]
+  },
+  {
+    "id": 6,
+    "topic": "5-Day Work Week Policy Eligibility",
+    "source_doc": "five_day_work_week.txt",
+    "question": "Who is eligible and covered under the 5-day work week policy effective 15 July 2026?",
+    "expected_answer": "The policy covers: 1) G5 and above across all functions; 2) All enabler/support function associates across all grades, including contractors.",
+    "required_keywords": ["G5", "enabler", "contractor"]
+  },
+  {
+    "id": 7,
+    "topic": "5-Day Work Week Payroll Cut-off & LOP Salary Impact",
+    "source_doc": "five_day_work_week.txt",
+    "question": "What is the salary impact of unregularized working days and what is the monthly payroll cut-off date under the 5-day work week policy?",
+    "expected_answer": "Any working days not regularized or without applied leave will be treated as Loss of Pay (LOP) with deductions made accordingly. The payroll cut-off date is the 21st of every month.",
+    "required_keywords": ["LOP", "21"]
+  },
+  {
+    "id": 8,
+    "topic": "Timecard Normal Hour Caps: India vs. Non-India",
+    "source_doc": "Timecard User Manual.docx",
+    "question": "What is the maximum limit for total normal hours entered on a timecard for India-based associates compared to non-India associates?",
+    "expected_answer": "For India Geo-based associates, total normal hours clocked across all projects together should not exceed 9 hours. For non-India associates, normal hours should not exceed 8 hours.",
+    "required_keywords": ["9", "8"]
+  },
+  {
+    "id": 9,
+    "topic": "Timecard Task Missing Dropdown & RMG Team",
+    "source_doc": "Timecard User Manual.docx",
+    "question": "What action should an associate take if their desired task is not available in the timecard dropdown?",
+    "expected_answer": "If the desired or applicable task is not available in the dropdown, the associate must reach out to the RMG (Resource Management Group) team for inclusion.",
+    "required_keywords": ["RMG"]
+  },
+  {
+    "id": 10,
+    "topic": "Strict Grounding / Unconfirmed Policy Check",
+    "source_doc": "Unconfirmed / Out-of-Scope",
+    "question": "Does Bahwan CyberTek provide a pet insurance or pet care reimbursement policy according to the HR documents?",
+    "expected_answer": "The provided HR policy documents do not contain or confirm any information regarding pet insurance or pet care reimbursement.",
+    "required_keywords": ["not contain", "not confirm"]
+  }
+]
