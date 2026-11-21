@@ -1,0 +1,42 @@
+[
+  {
+    "id": "B-01",
+    "topic": "5-day work week eligibility and effective date",
+    "source": "Update_ 5 Day Work Week - Effective 15 July 2026.eml",
+    "question": "When does the five-day work week become effective, and which employee groups are eligible?",
+    "required_keywords": ["15 July 2026", "G5", "enabler", "support"],
+    "expected_section": "5-Day Work Week Policy"
+  },
+  {
+    "id": "B-02",
+    "topic": "5-day work week payroll cutoff and LOP",
+    "source": "Update_ 5 Day Work Week - Effective 15 July 2026.eml",
+    "question": "What happens to unregularized working days, and what is the monthly payroll cutoff?",
+    "required_keywords": ["LOP", "21"],
+    "expected_section": "5-Day Work Week Policy"
+  },
+  {
+    "id": "B-03",
+    "topic": "Timecard hour limits",
+    "source": "Timecard User Manual.docx",
+    "question": "What is the maximum normal-hours limit on a timecard for India-based and non-India associates?",
+    "required_keywords": ["India", "9", "8"],
+    "expected_section": "Timecard"
+  },
+  {
+    "id": "B-04",
+    "topic": "Missing timecard task",
+    "source": "Timecard User Manual.docx",
+    "question": "Who should an associate contact if the required project task is missing from the timecard dropdown?",
+    "required_keywords": ["RMG", "task"],
+    "expected_section": "Timecard"
+  },
+  {
+    "id": "B-05",
+    "topic": "Strict grounding for unconfirmed policy",
+    "source": "",
+    "question": "Does BCT HR documentation describe pet insurance or pet care reimbursement?",
+    "required_keywords": ["do not contain sufficient information"],
+    "expected_section": ""
+  }
+]

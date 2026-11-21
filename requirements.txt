@@ -5,6 +5,7 @@ pypdf
 Pillow
 chromadb
 numpy
+rapidocr-onnxruntime
 streamlit
 
 streamlit
