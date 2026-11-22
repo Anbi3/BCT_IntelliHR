@@ -113,7 +113,9 @@ def extract_meaningful_image_text(
     prompt = (
         "Extract all visible text, labels, form fields, and flowchart/workflow steps "
         "from this document image. Focus on policy details, sequential steps, approval criteria, "
-        "and condition branches (e.g. Reject vs. Approve actions). "
+        "condition branches (e.g. Reject vs. Approve actions), and any loop-back or return arrows "
+        "showing where an item goes after rejection (such as returning to the user/associate to "
+        "edit, save, submit, or resubmit). "
         "If this image is purely decorative, a company logo, or has no informative text, "
         "reply strictly with 'SKIP'."
     )

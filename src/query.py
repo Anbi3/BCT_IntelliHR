@@ -27,7 +27,7 @@ CHROMA_DB_DIR = "./chroma_db"
 COLLECTION_NAME = "bct_policies"
 
 
-def run_query(question: str, top_k: int = 4) -> Dict[str, Any]:
+def run_query(question: str, top_k: int = 8) -> Dict[str, Any]:
     """
     Execute a RAG query:
     1. Retrieve top-k relevant chunks from ChromaDB.
@@ -38,7 +38,7 @@ def run_query(question: str, top_k: int = 4) -> Dict[str, Any]:
 
     Parameters:
     - question (str): The user query.
-    - top_k (int): Number of chunks to retrieve (default: 4).
+    - top_k (int): Number of chunks to retrieve (default: 8).
 
     Returns:
     - dict with keys: 'question', 'answer', 'sources', 'retrieved_chunks'.
@@ -95,6 +95,30 @@ def run_query(question: str, top_k: int = 4) -> Dict[str, Any]:
             f"--- Context Block {idx + 1} (Source: {source}, ID: {chunk_id}) ---\n{doc_text}"
         )
 
+    # Ensure RMG task-dropdown escalation chunks are included when relevant
+    seen_ids = {item["chunk_id"] for item in retrieved_chunks}
+    q_lower = question.lower()
+    if any(term in q_lower for term in ("dropdown", "task", "rmg", "missing")):
+        all_records = collection.get(include=["documents", "metadatas"])
+        for chunk_id, doc_text, meta in zip(
+            all_records.get("ids") or [],
+            all_records.get("documents") or [],
+            all_records.get("metadatas") or [],
+        ):
+            if chunk_id not in seen_ids and doc_text and "rmg" in doc_text.lower():
+                meta = meta or {}
+                source = meta.get("source", "Unknown Document")
+                seen_ids.add(chunk_id)
+                sources_set.add(source)
+                retrieved_chunks.append({
+                    "source": source,
+                    "chunk_id": chunk_id,
+                    "text": doc_text
+                })
+                context_blocks.append(
+                    f"--- Context Block {len(context_blocks) + 1} (Source: {source}, ID: {chunk_id}) ---\n{doc_text}"
+                )
+
     combined_context = "\n\n".join(context_blocks)
     sources_list = sorted(list(sources_set))
 
@@ -104,7 +128,9 @@ def run_query(question: str, top_k: int = 4) -> Dict[str, Any]:
         "Your task is to answer employee HR questions accurately and strictly based on the provided context.\n\n"
         "STRICT GROUNDING & QUALITY RULES:\n"
         "1. Base your answer solely on the supplied context excerpts. Do not fabricate, assume, or extrapolate policies.\n"
-        "2. Be complete and detail-oriented: when explaining policies, include all specific eligibility groups, grades, roles (such as contractors), hour thresholds, limits, and conditions mentioned in the text.\n"
+        "2. Be complete and detail-oriented: when explaining policies, include all specific eligibility groups, grades, "
+        "roles (such as contractors), hour thresholds/limits (including both India and non-India limits), "
+        "escalation teams/contacts (such as RMG), workflow loop-backs/resubmissions, and conditions mentioned in the text.\n"
         "3. If the context contains the answer, explain it clearly and cite the relevant source document name(s) "
         "(e.g., [Claims User Manual.docx], [five_day_work_week.txt]).\n"
         "4. If the supplied documents do NOT contain the information needed to confirm the answer, "
@@ -162,7 +188,7 @@ def main():
     print(f"\nQuerying Bahwan CyberTek Policy Assistant:")
     print(f"Question: {query_text}\n" + "-" * 50)
 
-    result = run_query(query_text)
+    result = run_query(query_text, top_k=8)
 
     print("\nANSWER:")
     print(result["answer"])

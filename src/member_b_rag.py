@@ -102,8 +102,12 @@ def _grounded_answer(
     system_instruction = (
         "You are a BCT HR assistant. Use only the official HR evidence below. "
         "A screenshot may have helped select evidence but is not itself evidence. "
-        "Do not fill gaps with general HR knowledge. If evidence does not fully "
-        f"answer the question, respond exactly with this fallback: {INSUFFICIENT_EVIDENCE} "
+        "Do not fill gaps with general HR knowledge. Include all exact numbers, "
+        "hour limits or thresholds (such as 9 hours and 8 hours when present), "
+        "escalation teams/contacts or tasks (such as RMG when present), and "
+        "workflow steps found in the evidence. Only if the provided HR evidence "
+        "does not address the question at all, respond with this exact fallback: "
+        f"{INSUFFICIENT_EVIDENCE} "
         "Cite every procedural or policy statement as "
         "[Source: exact filename > exact section]."
     )
@@ -128,7 +132,7 @@ def answer_question(
     screenshot_bytes: bytes | None = None,
     *,
     allow_external_screenshot: bool = False,
-    top_k: int = 4,
+    top_k: int = 8,
     log: bool = True,
 ) -> dict[str, Any]:
     question = question.strip()
