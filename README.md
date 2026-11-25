@@ -1,159 +1,237 @@
-# Bahwan CyberTek (BCT) Company Policy Assistant
+IntelliHR (BCT Company Policy Assistant)
 
-A clean, modular, and beginner-friendly Python Retrieval-Augmented Generation (RAG) assistant for Bahwan CyberTek HR and workplace policies. This system ingests company manuals, extracts text and workflow diagrams (including multimodal OCR for flowcharts and tables), stores semantic chunks in a persistent local vector database, and generates strictly grounded answers citing source documents.
+An AI-powered Bahwan CyberTek Company Policy Assistant using Retrieval-Augmented Generation (RAG).
 
----
+IntelliHR allows associates to ask questions about Bahwan CyberTek HR policies and procedures through a CLI or interactive web interface. It extracts text, tables, and embedded workflow diagrams from policy documents, stores semantic chunks in a persistent local ChromaDB vector store, and uses Google Gemini to generate strictly context-grounded answers with source citations.
 
-## 📁 Repository Structure
+Features
 
-```
-.
-├── data/                                 # Raw policy manuals (.docx, .txt, .pdf)
-│   ├── Claims User Manual.docx           # Claim creation, pre-requisites & approval workflow
-│   ├── Regularisiation User Manual.docx  # Attendance regularization options & limits
-│   ├── Timecard User Manual.docx         # Time entry rules, hour caps (India vs. non-India)
-│   ├── five_day_work_week.txt            # 5-day work week policy, cut-offs & LOP terms
-│   └── Update_ 5 Day Work Week...eml     # Email announcement (ignored by policy ingest)
-├── evals/
-│   └── questions.json                    # 10 benchmark ground-truth test questions & expected answers
-├── logs/
-│   ├── rag_logs.jsonl                    # Query interaction logs (question, retrieved chunks, answer)
-│   ├── eval_results.json                 # Evaluation results and pass/fail summary
-│   └── image_cache.json                  # Multimodal image extraction cache
+Multimodal Document Processing: Extracts text and tables from .docx, .txt, and .pdf policy files while filtering out non-policy briefs/announcements.
+
+Vision Diagram Extraction & Caching: Skips decorative icons (< 100x100 px) via Pillow, transcribes workflow diagrams and UI screenshots using Gemini Vision, and caches results by MD5 hash in logs/image_cache.json.
+
+Boundary-Aware Overlapping Chunking: Splits documents into ~500-character segments with ~80-character overlap along natural word/line boundaries while preserving source, chunk_index, and chunk_id metadata.
+
+Persistent Semantic Search: Indexes and queries document chunks locally using ChromaDB (./chroma_db, collection bct_policies).
+
+Context-Grounded Answers: Uses Google Gemini (google-genai) with strict grounding constraints to answer solely from retrieved policy excerpts and abstain when information is unconfirmed.
+
+Source Citations: Displays the exact policy filenames and retrieved chunks used to generate each response.
+
+Interactive Interface & CLI: Supports both direct CLI queries (src/query.py) and a web interface (app.py).
+
+Query Audit Logging: Appends every question, retrieved chunk list, and generated answer as a JSON line in logs/rag_logs.jsonl.
+
+Automated Evaluation & Tests: Includes a 10-question benchmark suite (evals/questions.json + src/eval.py) and pytest unit tests (tests/).
+
+Technology Stack
+
+Component
+
+Technology
+
+Programming Language
+
+Python 3.11+
+
+LLM & Vision Provider
+
+Google Gemini (google-genai)
+
+LLM Model
+
+gemini-3.1-flash-lite (configurable via .env)
+
+Vector Database
+
+ChromaDB (./chroma_db, persistent local storage)
+
+Document Processing
+
+python-docx, pypdf
+
+Image Filtering & Hashing
+
+Pillow, Python hashlib (MD5)
+
+Frontend / App Entry
+
+app.py (Web UI) & CLI (src/query.py)
+
+Testing & Configuration
+
+pytest, python-dotenv
+
+Architecture
+
+             Policy Documents (./data/)
+                        |
+                        v
+          Policy File Filter & Parser
+           (.docx tables/text, .txt, .pdf)
+                        |
+                        v
+        Multimodal Image Extractor & Cache
+       (Pillow >= 100px + MD5 + Gemini Vision)
+                        |
+                        v
+        Boundary-Aware Overlapping Chunker
+            (~500 chars / ~80 overlap)
+                        |
+                        v
+        ChromaDB Persistent Vector Index
+            (./chroma_db -> bct_policies)
+                        |
+                        |
+User Question           |
+      |                 |
+      v                 |
+Top-K Semantic          |
+ Retrieval  <-----------+
+ (top_k = 4)
+      |
+      v
+Strict Grounding Prompt + Google Gemini
+      |
+      +-----------------------------> JSONL Audit Logger
+      |                               (logs/rag_logs.jsonl)
+      v
+Grounded Answer + Source Citations
+ (CLI / app.py / Evaluation Suite)
+
+
+Project Structure
+
+BCT_IntelliHR/
+│
+├── app.py                              # Interactive application UI wrapper
+├── requirements.txt                    # Python dependencies
+├── README.md                           # Project documentation
+├── LIMITATIONS.md                      # Known system constraints and trade-offs
+├── MEMBER_B.md                         # Module notes and evaluation walkthrough
+├── .gitignore                          # Excludes .env, .venv, chroma_db, logs, caches
+├── .env.example                        # Environment variable template
+│
 ├── src/
 │   ├── __init__.py
-│   ├── logger.py                         # JSON Lines logger for RAG interactions
-│   ├── ingest.py                         # Document parser, multimodal image extractor, chunker & ChromaDB indexer
-│   ├── query.py                          # Grounded retrieval & response generator with source citations
-│   └── eval.py                           # 10-question evaluation benchmark runner & grader
-├── .env.example                          # Template for environment variables
-├── requirements.txt                      # Project dependencies
-└── README.md                             # Documentation & walkthrough guide
-```
+│   ├── ingest.py                       # File filter, parser, vision extractor, chunker & ChromaDB indexer
+│   ├── query.py                        # Top-K retrieval, strict grounding & Gemini response generator
+│   ├── logger.py                       # Append-only JSONL query logger
+│   ├── eval.py                         # 10-question benchmark runner & answer grader
+│   ├── member_b_documents.py           # Modular document loading helpers
+│   ├── member_b_chunking.py            # Modular text chunking helpers
+│   ├── member_b_index.py               # Modular vector indexing helpers
+│   ├── member_b_ingest.py              # Modular ingestion orchestration
+│   └── member_b_rag.py                 # Modular RAG retrieval & generation
+│
+├── evals/
+│   ├── questions.json                  # 10 ground-truth benchmark questions & expected criteria
+│   ├── member_b_questions.json         # Additional evaluation question set
+│   └── run_member_b_evaluation.py      # Evaluation runner script
+│
+├── tests/
+│   ├── test_member_b_documents.py      # Unit tests for document parsing
+│   ├── test_member_b_chunking.py       # Unit tests for chunking
+│   ├── test_member_b_index.py          # Unit tests for vector indexing
+│   └── test_member_b_rag.py            # Unit tests for RAG retrieval & grounding
+│
+├── data/                               # Original HR policy documents
+├── chroma_db/                          # Local persistent ChromaDB store (generated locally)
+└── logs/                               # Query logs, image cache & eval reports (generated locally)
 
----
 
-## 🚀 Setup & Installation
+Getting Started
 
-### 1. Prerequisites
-- Python 3.10 or higher (Python 3.11 recommended)
-- A Google Gemini API Key from [Google AI Studio](https://aistudio.google.com/)
+Prerequisites
 
-### 2. Create and Activate Virtual Environment
+Python 3.11 or higher
 
-**On Windows (PowerShell):**
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
+A valid Google Gemini API Key
 
-**On Linux / macOS:**
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+Installation
 
-### 3. Install Dependencies
-```bash
+Clone the repository (or navigate to your local project folder):
+
+git clone <repository-url>
+cd BCT_IntelliHR
+
+
+Create and activate a virtual environment:
+
+python -m venv .venv
+
+
+Windows (PowerShell):
+
+.\.venv\Scripts\Activate.ps1
+
+
+Linux / macOS:
+
+source .venv/bin/activate
+
+
+Install dependencies:
+
 pip install -r requirements.txt
-```
 
-### 4. Configure Environment Variables
-Copy `.env.example` to `.env` and set your API key:
-```bash
+
+Environment Configuration
+
+IntelliHR uses the Google Gemini API (google-genai) for multimodal diagram transcription and grounded answer generation.
+
+Generate an API key from Google AI Studio.
+
+Copy .env.example and rename the copy to .env:
+
+Windows (PowerShell):
+
+Copy-Item .env.example .env
+
+
+Linux / macOS:
+
 cp .env.example .env
-```
-Inside `.env`:
-```env
+
+
+Add your API key and model name inside .env:
+
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-3.1-flash-lite
-```
 
----
 
-## 🏃 Run Commands
+Security Note: Never commit your actual .env file or API key to GitHub.
 
-### 1. Ingest Documents (`src/ingest.py`)
-Parses all `.txt`, `.docx`, and `.pdf` files from `./data/`, filters out decorative icons, extracts workflow diagrams and tables using Gemini Vision, chunks text, and stores them in local ChromaDB:
-```bash
+Usage
+
+1. Ingest Policy Documents
+
+Place your policy documents (.docx, .pdf, .txt) inside the ./data/ directory, then run the ingestion pipeline to parse, extract diagrams, chunk, and index them into ChromaDB:
+
 python src/ingest.py
-```
 
-### 2. Query Policy Assistant (`src/query.py`)
-Run an interactive query from the command line:
-```bash
-python src/query.py "What are the rules and hour limits for attendance regularization?"
-```
-Or query from another script:
-```python
-from src.query import run_query
 
-result = run_query("What happens if a claim is rejected by the approver?", top_k=4)
-print(result["answer"])
-print(result["sources"])
-```
+2. Query via Web Interface
 
-### 3. Run Benchmark Evaluations (`src/eval.py`)
-Executes all 10 ground-truth questions from `evals/questions.json`, evaluates responses, writes results to `logs/eval_results.json`, and outputs the pass rate:
-```bash
+Launch the interactive web application:
+
+python app.py
+
+
+3. Query via CLI
+
+Ask questions directly from the command line:
+
+python src/query.py
+
+
+4. Run Evaluations & Unit Tests
+
+Run the 10-question benchmark evaluation:
+
 python src/eval.py
-```
 
----
 
-## 🧠 Architectural Overview
+Run the pytest unit test suite:
 
-### 1. Multimodal Document Parsing & Image Extraction
-- **File Filtering**: Only ingests supported policy formats (`.docx`, `.txt`, `.pdf`). Project briefs or implementation guides (e.g. filenames containing `assessment`, `brief`, or `implementation`) are explicitly ignored to keep HR policy strictly separated.
-- **Table & Text Extraction**: `.docx` files extract full paragraph structures and format tables as readable markdown rows.
-- **Multimodal Visual Extraction**: Embedded images (e.g., flowcharts, navigation trees, and forms) are extracted via document relationships. Images with dimensions smaller than 100x100 pixels (such as decorative icons or headers) are skipped using `Pillow`. Meaningful diagrams (such as the Claims approval flowchart) are processed using `google-genai` to convert visual swimlanes, decision boxes, and labels into clear text representations.
-- **Image Caching**: Extracted image descriptions are cached by image MD5 hash in `logs/image_cache.json`, preventing redundant API calls on subsequent runs.
-
-### 2. Chunking Strategy
-- **Chunk Size**: Approximately ~500 characters.
-- **Overlap**: ~80 characters.
-- **Boundary Preservation**: The chunker searches for natural sentence/word boundaries (whitespace) near the cut-off to avoid severing words or numbers mid-token.
-- **Metadata**: Every chunk preserves its origin `source` (document filename), `chunk_index`, and unique `chunk_id`.
-
-### 3. Retrieval & Storage
-- **ChromaDB**: Stored in `./chroma_db` using a persistent client collection (`bct_policies`).
-- **Idempotency**: Running `ingest.py` resets and recreates the collection, ensuring zero duplicate records upon re-ingestion.
-- **Top-K Retrieval**: `src/query.py` retrieves the top-4 most semantically relevant chunks for each user query.
-
-### 4. Grounded Response Generation
-- The LLM receives the retrieved context excerpts and is instructed with strict grounding constraints:
-  1. Base responses strictly on provided excerpts.
-  2. Cite source documents (e.g., `[Claims User Manual.docx]`, `[five_day_work_week.txt]`).
-  3. If a question asks about a policy not present in the documents (e.g., pet relocation), explicitly declare that the policy documents do not contain or confirm the information.
-
-### 5. Interaction Logging
-- Every query is logged via `src/logger.py` to `logs/rag_logs.jsonl`.
-- Each record appends a single JSON line containing:
-  - `timestamp`: ISO-formatted string
-  - `question`: User query
-  - `retrieved_chunks`: List of retrieved context chunks (with `source`, `chunk_id`, and `text`)
-  - `answer`: LLM-generated response
-
-### 6. Evaluation Suite
-- Located in `evals/questions.json` and executed by `src/eval.py`.
-- Covers all 4 policy documents and core scenarios:
-  1. Claim prerequisites (`Claims User Manual.docx`)
-  2. Rejection loop from workflow diagram (`Claims User Manual.docx`)
-  3. Regularization options (`Regularisiation User Manual.docx`)
-  4. Regularization limits (<9h, >7h, 15-day rule) (`Regularisiation User Manual.docx`)
-  5. Missed to swipe conditions (`Regularisiation User Manual.docx`)
-  6. 5-day work week eligibility (`five_day_work_week.txt`)
-  7. 5-day work week LOP salary impact & 21st cut-off (`five_day_work_week.txt`)
-  8. Timecard normal hour caps (India: 9h vs. Non-India: 8h) (`Timecard User Manual.docx`)
-  9. Missing timecard task resolution via RMG team (`Timecard User Manual.docx`)
-  10. Strict grounding negative test (Pet care reimbursement)
-- Outputs detailed pass/fail justification to `logs/eval_results.json` and prints the final pass rate.
-
----
-
-## 👥 Team & Submission Notes
-- **Author**: Bahwan CyberTek AI Project Team
-- **Repository Setup**:
-  - Code is structured cleanly into `src/`, `evals/`, `logs/`, and `data/` modules.
-  - Follows PEP 8 guidelines with readable docstrings and inline commentary designed for live code walkthroughs.
-  - Secrets and API keys are stored strictly in `.env` (excluded via `.gitignore`).
+pytest
