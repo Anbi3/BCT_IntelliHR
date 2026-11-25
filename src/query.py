@@ -7,24 +7,52 @@ names, explicitly indicates when HR documents do not confirm an answer,
 and logs every interaction via src/logger.py.
 """
 
+from __future__ import annotations
+
 import os
 import sys
-from typing import Dict, Any, List
-from dotenv import load_dotenv
+from pathlib import Path
+from typing import Any, Dict, List
+
 import chromadb
+from dotenv import load_dotenv
 from google import genai
 
-# Ensure project root is in sys.path for direct imports
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+# Anchor paths to the repository root so execution works from any directory
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.logger import log_query
+from src.logger import log_query  # noqa: E402
 
-load_dotenv()
+load_dotenv(PROJECT_ROOT / ".env")
 
-CHROMA_DB_DIR = "./chroma_db"
-COLLECTION_NAME = "bct_policies"
+CHROMA_DB_DIR = os.getenv("CHROMA_DB_DIR", str(PROJECT_ROOT / "chroma_db"))
+COLLECTION_NAME = os.getenv("CHROMA_COLLECTION_NAME", "bct_policies")
+DEFAULT_LOG_PATH = str(PROJECT_ROOT / "logs" / "rag_logs.jsonl")
+
+
+def format_context(retrieved_chunks: List[Dict[str, Any]]) -> str:
+    """Format retrieved chunks into numbered context blocks for the Gemini prompt."""
+    context_blocks = [
+        f"--- Context Block {idx + 1} "
+        f"(Source: {chunk.get('source', 'Unknown Document')}, "
+        f"ID: {chunk.get('chunk_id', f'chunk_{idx}')}) ---\n"
+        f"{chunk.get('text', '')}"
+        for idx, chunk in enumerate(retrieved_chunks)
+    ]
+    return "\n\n".join(context_blocks)
+
+
+def format_sources(retrieved_chunks: List[Dict[str, Any]]) -> List[str]:
+    """Return a sorted, deduplicated list of source filenames from retrieved chunks."""
+    return sorted(
+        {
+            chunk.get("source", "Unknown Document")
+            for chunk in retrieved_chunks
+            if chunk.get("source")
+        }
+    )
 
 
 def run_query(question: str, top_k: int = 8) -> Dict[str, Any]:
@@ -43,56 +71,53 @@ def run_query(question: str, top_k: int = 8) -> Dict[str, Any]:
     Returns:
     - dict with keys: 'question', 'answer', 'sources', 'retrieved_chunks'.
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise ValueError("GEMINI_API_KEY is not set. Please add it to your .env file.")
 
-    primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-    fallback_models = [primary_model, "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite"]
-    # De-duplicate while preserving order
-    models_to_try = []
-    for m in fallback_models:
-        if m not in models_to_try:
-            models_to_try.append(m)
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    fallback_models = [
+        primary_model,
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.1-flash-lite",
+    ]
+    models_to_try: List[str] = []
+    for model_name in fallback_models:
+        if model_name and model_name not in models_to_try:
+            models_to_try.append(model_name)
 
     # 1. Connect to ChromaDB
     chroma_client = chromadb.PersistentClient(path=CHROMA_DB_DIR)
     try:
         collection = chroma_client.get_collection(name=COLLECTION_NAME)
-    except Exception as e:
+    except Exception as exc:
         raise RuntimeError(
             f"Collection '{COLLECTION_NAME}' not found in '{CHROMA_DB_DIR}'. "
             "Please run 'python src/ingest.py' first."
-        ) from e
+        ) from exc
 
     # 2. Retrieve top-k chunks
     results = collection.query(
         query_texts=[question],
-        n_results=top_k
+        n_results=top_k,
     )
 
     documents = results.get("documents", [[]])[0]
     metadatas = results.get("metadatas", [[]])[0]
     ids = results.get("ids", [[]])[0]
 
-    retrieved_chunks = []
-    sources_set = set()
-    context_blocks = []
-
+    retrieved_chunks: List[Dict[str, Any]] = []
     for idx, doc_text in enumerate(documents):
-        meta = metadatas[idx] if idx < len(metadatas) else {}
+        meta = metadatas[idx] if idx < len(metadatas) and metadatas[idx] else {}
         chunk_id = ids[idx] if idx < len(ids) else f"chunk_{idx}"
         source = meta.get("source", "Unknown Document")
-        sources_set.add(source)
-
-        retrieved_chunks.append({
-            "source": source,
-            "chunk_id": chunk_id,
-            "text": doc_text
-        })
-
-        context_blocks.append(
-            f"--- Context Block {idx + 1} (Source: {source}, ID: {chunk_id}) ---\n{doc_text}"
+        retrieved_chunks.append(
+            {
+                "source": source,
+                "chunk_id": chunk_id,
+                "text": doc_text,
+            }
         )
 
     # Ensure RMG task-dropdown escalation chunks are included when relevant
@@ -109,18 +134,16 @@ def run_query(question: str, top_k: int = 8) -> Dict[str, Any]:
                 meta = meta or {}
                 source = meta.get("source", "Unknown Document")
                 seen_ids.add(chunk_id)
-                sources_set.add(source)
-                retrieved_chunks.append({
-                    "source": source,
-                    "chunk_id": chunk_id,
-                    "text": doc_text
-                })
-                context_blocks.append(
-                    f"--- Context Block {len(context_blocks) + 1} (Source: {source}, ID: {chunk_id}) ---\n{doc_text}"
+                retrieved_chunks.append(
+                    {
+                        "source": source,
+                        "chunk_id": chunk_id,
+                        "text": doc_text,
+                    }
                 )
 
-    combined_context = "\n\n".join(context_blocks)
-    sources_list = sorted(list(sources_set))
+    combined_context = format_context(retrieved_chunks)
+    sources_list = format_sources(retrieved_chunks)
 
     # 3. Formulate grounded prompt for Gemini
     system_instruction = (
@@ -147,45 +170,57 @@ def run_query(question: str, top_k: int = 8) -> Dict[str, Any]:
     )
 
     client = genai.Client(api_key=api_key)
-    answer = "No answer generated."
+    answer = ""
+    last_error: Exception | None = None
 
     for model_name in models_to_try:
         try:
             response = client.models.generate_content(
                 model=model_name,
-                contents=[system_instruction + "\n\n" + user_prompt]
+                contents=[system_instruction + "\n\n" + user_prompt],
             )
             if response.text and response.text.strip():
                 answer = response.text.strip()
+                last_error = None
                 break
-        except Exception as e:
-            # If temporary 503 / 429, try next fallback model
-            answer = f"Error generating answer from LLM: {str(e)}"
+        except Exception as exc:
+            last_error = exc
             continue
+
+    if not answer:
+        if last_error is not None:
+            raise RuntimeError(
+                f"All configured Gemini models failed ({', '.join(models_to_try)}). "
+                f"Last error: {last_error}"
+            ) from last_error
+        raise RuntimeError(
+            f"All configured Gemini models ({', '.join(models_to_try)}) returned an empty response."
+        )
 
     # 4. Log the query and results
     log_query(
         question=question,
         retrieved_chunks=retrieved_chunks,
-        answer=answer
+        answer=answer,
+        log_path=DEFAULT_LOG_PATH,
     )
 
     return {
         "question": question,
         "answer": answer,
         "sources": sources_list,
-        "retrieved_chunks": retrieved_chunks
+        "retrieved_chunks": retrieved_chunks,
     }
 
 
-def main():
+def main() -> None:
     """CLI Entry Point."""
     if len(sys.argv) > 1:
         query_text = " ".join(sys.argv[1:])
     else:
         query_text = "What are the rules and limits for attendance regularization?"
 
-    print(f"\nQuerying Bahwan CyberTek Policy Assistant:")
+    print("\nQuerying Bahwan CyberTek Policy Assistant:")
     print(f"Question: {query_text}\n" + "-" * 50)
 
     result = run_query(query_text, top_k=8)
@@ -193,9 +228,9 @@ def main():
     print("\nANSWER:")
     print(result["answer"])
     print("\nSOURCES RETRIEVED:")
-    for s in result["sources"]:
-        print(f"  • {s}")
-    print("\nInteraction logged to: logs/rag_logs.jsonl\n")
+    for source in result["sources"]:
+        print(f"  • {source}")
+    print(f"\nInteraction logged to: {DEFAULT_LOG_PATH}\n")
 
 
 if __name__ == "__main__":
